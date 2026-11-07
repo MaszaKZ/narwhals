@@ -13,6 +13,7 @@ from tests.utils import (
     PANDAS_VERSION,
     POLARS_VERSION,
     Constructor,
+    ConstructorEager,
     assert_equal_data,
 )
 
@@ -20,7 +21,12 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    from narwhals.typing import IntoDataFrame, IntoLazyFrameT, JoinStrategy
+    from narwhals.typing import (
+        IntoDataFrame,
+        IntoLazyFrameT,
+        JoinStrategy,
+        MaintainOrderJoin,
+    )
 
 
 def from_native_lazy(
@@ -1030,4 +1036,24 @@ def test_join_on_strings(constructor: Constructor) -> None:
     df_r = nw.from_native(constructor({"a": ["one", "two"], "b": [5, 6]})).lazy()
     result = df_l.join(df_r, on="a").sort("a")
     expected = {"a": ["one", "two", "two"], "b": [5, 6, 6]}
+    assert_equal_data(result, expected)
+
+
+@pytest.mark.parametrize(
+    ("maintain_order", "expected"),
+    [
+        ("left", {"a": [3, 1, 2], "x": [0, 1, 2], "b": [6, 4, 5]}),
+        ("right", {"a": [1, 2, 3], "x": [1, 2, 0], "b": [4, 5, 6]}),
+        ("left_right", {"a": [3, 1, 2], "x": [0, 1, 2], "b": [6, 4, 5]}),
+        ("right_left", {"a": [1, 2, 3], "x": [1, 2, 0], "b": [4, 5, 6]}),
+    ],
+)
+def test_join_maintain_order(
+    constructor_eager: ConstructorEager,
+    maintain_order: MaintainOrderJoin,
+    expected: dict[str, list[int]],
+) -> None:
+    df_left = nw.from_native(constructor_eager({"a": [3, 1, 2], "x": [0, 1, 2]}))
+    df_right = nw.from_native(constructor_eager({"a": [1, 2, 3], "b": [4, 5, 6]}))
+    result = df_left.join(df_right, on="a", maintain_order=maintain_order)
     assert_equal_data(result, expected)
