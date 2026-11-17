@@ -1140,3 +1140,34 @@ def test_join_maintain_order_invalid(constructor_eager: ConstructorEager) -> Non
     df = nw.from_native(constructor_eager({"a": [1, 2]}))
     with pytest.raises(ValueError, match="`maintain_order` must be one of"):
         df.join(df, on="a", maintain_order="up")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("maintain_order", [None, "none"])
+def test_join_maintain_order_none(
+    constructor_eager: ConstructorEager, maintain_order: MaintainOrderJoin | None
+) -> None:
+    df_left = nw.from_native(constructor_eager({"a": [3, 1, 2], "x": [0, 1, 2]}))
+    df_right = nw.from_native(constructor_eager({"a": [1, 2, 3], "b": [4, 5, 6]}))
+    result = df_left.join(df_right, on="a", maintain_order=maintain_order).sort("a")
+    expected = {"a": [1, 2, 3], "x": [1, 2, 0], "b": [4, 5, 6]}
+    assert_equal_data(result, expected)
+
+
+@pytest.mark.parametrize(
+    ("maintain_order", "expected"),
+    [
+        ("left", {"a": [3, 1, 2], "x": [0, 1, 2], "c": [6, 4, 5]}),
+        ("right", {"a": [1, 2, 3], "x": [1, 2, 0], "c": [4, 5, 6]}),
+    ],
+)
+def test_join_maintain_order_left_on_right_on(
+    constructor_eager: ConstructorEager,
+    maintain_order: MaintainOrderJoin,
+    expected: dict[str, list[int]],
+) -> None:
+    df_left = nw.from_native(constructor_eager({"a": [3, 1, 2], "x": [0, 1, 2]}))
+    df_right = nw.from_native(constructor_eager({"b": [1, 2, 3], "c": [4, 5, 6]}))
+    result = df_left.join(
+        df_right, left_on="a", right_on="b", maintain_order=maintain_order
+    )
+    assert_equal_data(result, expected)
