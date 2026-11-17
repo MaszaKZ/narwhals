@@ -94,6 +94,7 @@ if TYPE_CHECKING:
         IntoLazyFrame,
         IntoSchema,
         JoinStrategy,
+        MaintainOrderJoin,
         MultiColSelector as _MultiColSelector,
         MultiIndexSelector as _MultiIndexSelector,
         PivotAgg,
@@ -327,7 +328,7 @@ class BaseFrame(Generic[_FrameT]):
             self._compliant_frame.top_k(k, by=flatten_by, reverse=reverse)
         )
 
-    def join(
+    def _join(
         self,
         other: Incomplete,
         on: str | list[str] | None,
@@ -336,6 +337,7 @@ class BaseFrame(Generic[_FrameT]):
         left_on: str | list[str] | None,
         right_on: str | list[str] | None,
         suffix: str,
+        maintain_order: MaintainOrderJoin | None = None,
     ) -> Self:
         _supported_joins = ("inner", "left", "full", "cross", "anti", "semi")
         on = [on] if isinstance(on, str) else on
@@ -343,6 +345,7 @@ class BaseFrame(Generic[_FrameT]):
         right_on = [right_on] if isinstance(right_on, str) else right_on
         compliant = self._compliant_frame
         other = self._extract_compliant_frame(other)
+        extra = {} if maintain_order is None else {"maintain_order": maintain_order}
 
         if how not in _supported_joins:
             msg = f"Only the following join strategies are supported: {_supported_joins}; found '{how}'."
@@ -352,7 +355,7 @@ class BaseFrame(Generic[_FrameT]):
                 msg = "Can not pass `left_on`, `right_on` or `on` keys for cross join"
                 raise ValueError(msg)
             result = compliant.join(
-                other, how=how, left_on=None, right_on=None, suffix=suffix
+                other, how=how, left_on=None, right_on=None, suffix=suffix, **extra
             )
         elif on is None:
             if left_on is None or right_on is None:
@@ -362,14 +365,14 @@ class BaseFrame(Generic[_FrameT]):
                 msg = "`left_on` and `right_on` must have the same length."
                 raise ValueError(msg)
             result = compliant.join(
-                other, how=how, left_on=left_on, right_on=right_on, suffix=suffix
+                other, how=how, left_on=left_on, right_on=right_on, suffix=suffix, **extra
             )
         else:
             if left_on is not None or right_on is not None:
                 msg = f"If `on` is specified, `left_on` and `right_on` should be None for {how}."
                 raise ValueError(msg)
             result = compliant.join(
-                other, how=how, left_on=on, right_on=on, suffix=suffix
+                other, how=how, left_on=on, right_on=on, suffix=suffix, **extra
             )
         return self._with_compliant(result)
 
@@ -1964,6 +1967,7 @@ class DataFrame(BaseFrame[DataFrameT]):
         left_on: str | list[str] | None = None,
         right_on: str | list[str] | None = None,
         suffix: str = "_right",
+        maintain_order: MaintainOrderJoin | None = None,
     ) -> Self:
         r"""Join in SQL-like fashion.
 
@@ -1982,6 +1986,15 @@ class DataFrame(BaseFrame[DataFrameT]):
             left_on: Join column of the left DataFrame.
             right_on: Join column of the right DataFrame.
             suffix: Suffix to append to columns with a duplicate name.
+            maintain_order: Which row order to keep in the result.
+
+                  * *None* or *none*: No guarantee on the order.
+                  * *left*: Keep the order of the left table.
+                  * *right*: Keep the order of the right table.
+                  * *left_right*: Keep the order of the left table, then of the right table.
+                  * *right_left*: Keep the order of the right table, then of the left table.
+
+                For *semi* and *anti* joins, the order of the left table is kept.
 
         Examples:
             >>> import pandas as pd
@@ -1997,8 +2010,18 @@ class DataFrame(BaseFrame[DataFrameT]):
             | 1  b    7.0    2 |
             └──────────────────┘
         """
-        return super().join(
-            other, how=how, left_on=left_on, right_on=right_on, on=on, suffix=suffix
+        orders = ("none", "left", "right", "left_right", "right_left")
+        if maintain_order is not None and maintain_order not in orders:
+            msg = f"`maintain_order` must be one of {orders}, found '{maintain_order}'."
+            raise ValueError(msg)
+        return self._join(
+            other,
+            how=how,
+            left_on=left_on,
+            right_on=right_on,
+            on=on,
+            suffix=suffix,
+            maintain_order=None if maintain_order == "none" else maintain_order,
         )
 
     def join_asof(
@@ -3299,7 +3322,7 @@ class LazyFrame(BaseFrame[LazyFrameT]):
             |└───────┴─────────┴─────────┘|
             └─────────────────────────────┘
         """
-        return super().join(
+        return self._join(
             other, how=how, left_on=left_on, right_on=right_on, on=on, suffix=suffix
         )
 

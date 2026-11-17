@@ -54,6 +54,7 @@ if TYPE_CHECKING:
     from narwhals.typing import (
         IntoDType,
         JoinStrategy,
+        MaintainOrderJoin,
         MultiColSelector,
         MultiIndexSelector,
         PivotAgg,
@@ -229,6 +230,7 @@ class PolarsBaseFrame(Generic[NativePolarsFrame]):
         left_on: Sequence[str] | None,
         right_on: Sequence[str] | None,
         suffix: str,
+        maintain_order: MaintainOrderJoin | None = None,
     ) -> Self:
         how_native = (
             "outer" if (self._backend_version < (0, 20, 29) and how == "full") else how
@@ -237,6 +239,12 @@ class PolarsBaseFrame(Generic[NativePolarsFrame]):
         is_semi_or_anti = how in {"semi", "anti"}
         if is_semi_or_anti and not RESPECT_JOIN_NULL_SEMI_ANTI:  # pragma: no cover
             other_native = other_native.drop_nulls(subset=right_on)
+        extra: dict[str, Any] = {}
+        if maintain_order is not None:
+            if self._backend_version < (1, 17):  # pragma: no cover
+                msg = "`maintain_order` in `join` needs polars>=1.17 for now."
+                raise NotImplementedError(msg)
+            extra["maintain_order"] = maintain_order
         return self._with_native(
             self.native.join(
                 other=other_native,
@@ -244,6 +252,7 @@ class PolarsBaseFrame(Generic[NativePolarsFrame]):
                 left_on=left_on,
                 right_on=right_on,
                 suffix=suffix,
+                **extra,
             )
         )
 
@@ -713,10 +722,16 @@ class PolarsDataFrame(PolarsBaseFrame[pl.DataFrame]):
         left_on: Sequence[str] | None,
         right_on: Sequence[str] | None,
         suffix: str,
+        maintain_order: MaintainOrderJoin | None = None,
     ) -> Self:
         try:
             return super().join(
-                other=other, how=how, left_on=left_on, right_on=right_on, suffix=suffix
+                other=other,
+                how=how,
+                left_on=left_on,
+                right_on=right_on,
+                suffix=suffix,
+                maintain_order=maintain_order,
             )
         except Exception as e:  # noqa: BLE001
             raise catch_polars_exception(e) from None

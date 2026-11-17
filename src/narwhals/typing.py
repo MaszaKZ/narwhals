@@ -226,6 +226,18 @@ JoinStrategy: TypeAlias = Literal["inner", "left", "full", "cross", "semi", "ant
 - *"anti"*: Filter rows that do not have a match in the right table.
 """
 
+MaintainOrderJoin: TypeAlias = Literal[
+    "none", "left", "right", "left_right", "right_left"
+]
+"""Which row order to keep in a join.
+
+- *"none"*: No guarantee on the order of the result.
+- *"left"*: Keep the order of the left table.
+- *"right"*: Keep the order of the right table.
+- *"left_right"*: Keep the order of the left table, then of the right table.
+- *"right_left"*: Keep the order of the right table, then of the left table.
+"""
+
 PivotAgg: TypeAlias = Literal[
     "min", "max", "first", "last", "sum", "mean", "median", "len"
 ]

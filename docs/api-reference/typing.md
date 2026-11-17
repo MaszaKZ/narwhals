@@ -34,6 +34,7 @@ Narwhals comes fully statically typed. In addition to `nw.DataFrame`, `nw.Expr`,
         - ConcatMethod
         - FillNullStrategy
         - JoinStrategy
+        - MaintainOrderJoin
         - ModeKeepStrategy
         - PivotAgg
         - RankMethod
