@@ -23,6 +23,7 @@ from narwhals._utils import (
     check_column_names_are_unique,
     convert_str_slice_to_int_slice,
     generate_temporary_column_name,
+    join_maintain_order,
     not_implemented,
     parse_columns_to_drop,
     qualified_type_name,
@@ -57,6 +58,7 @@ if TYPE_CHECKING:
         IntoDType,
         IntoSchema,
         JoinStrategy,
+        MaintainOrderJoin,
         SizedMultiIndexSelector,
         SizedMultiNameSelector,
         SizeUnit,
@@ -423,7 +425,18 @@ class ArrowDataFrame(
         left_on: Sequence[str] | None,
         right_on: Sequence[str] | None,
         suffix: str,
+        maintain_order: MaintainOrderJoin | None = None,
     ) -> Self:
+        if maintain_order is not None:
+            return join_maintain_order(
+                self,
+                other,
+                how=how,
+                left_on=left_on,
+                right_on=right_on,
+                suffix=suffix,
+                maintain_order=maintain_order,
+            )
         how_to_join_map: dict[str, JoinType] = {
             "anti": "left anti",
             "semi": "left semi",

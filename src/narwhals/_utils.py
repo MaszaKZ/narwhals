@@ -73,6 +73,7 @@ if TYPE_CHECKING:
     from narwhals._compliant.any_namespace import NamespaceAccessor
     from narwhals._compliant.typing import (
         Accessor,
+        CompliantDataFrameT,
         EagerNamespaceAny,
         EvalNames,
         NativeDataFrameT,
@@ -131,6 +132,8 @@ if TYPE_CHECKING:
         FileSource,
         IntoDType,
         IntoSeriesT,
+        JoinStrategy,
+        MaintainOrderJoin,
         MultiIndexSelector,
         NestedLiteral,
         NormalizedPath,
@@ -1269,6 +1272,36 @@ def generate_temporary_column_name(
                 f"{n_bytes=} and not in {columns}"
             )
             raise AssertionError(msg)
+
+
+def join_maintain_order(
+    left: CompliantDataFrameT,
+    right: CompliantDataFrameT,
+    *,
+    how: JoinStrategy,
+    left_on: Sequence[str] | None,
+    right_on: Sequence[str] | None,
+    suffix: str,
+    maintain_order: MaintainOrderJoin,
+) -> CompliantDataFrameT:
+    """Join, then put the rows in the order `maintain_order` asks for.
+
+    For backends whose join has no `maintain_order`: number the rows of each
+    frame, join, sort by those numbers, then drop them.
+    """
+    columns = [*left.columns, *right.columns]
+    left_idx = generate_temporary_column_name(8, columns)
+    right_idx = generate_temporary_column_name(8, [*columns, left_idx])
+    left = left.with_row_index(left_idx, order_by=None)
+    if how in {"semi", "anti"}:
+        # The result has no right columns, so only the left order can be kept.
+        by = [left_idx]
+    else:
+        right = right.with_row_index(right_idx, order_by=None)
+        left_first = maintain_order in {"left", "left_right"}
+        by = [left_idx, right_idx] if left_first else [right_idx, left_idx]
+    result = left.join(right, how=how, left_on=left_on, right_on=right_on, suffix=suffix)
+    return result.sort(*by, descending=False, nulls_last=True).drop(by, strict=True)
 
 
 def parse_columns_to_drop(

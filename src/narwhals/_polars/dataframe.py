@@ -27,6 +27,7 @@ from narwhals._utils import (
     is_sequence_like,
     is_slice_index,
     is_slice_none,
+    join_maintain_order,
     parse_columns_to_drop,
     requires,
 )
@@ -241,9 +242,6 @@ class PolarsBaseFrame(Generic[NativePolarsFrame]):
             other_native = other_native.drop_nulls(subset=right_on)
         extra: dict[str, Any] = {}
         if maintain_order is not None:
-            if self._backend_version < (1, 17):  # pragma: no cover
-                msg = "`maintain_order` in `join` needs polars>=1.17 for now."
-                raise NotImplementedError(msg)
             extra["maintain_order"] = maintain_order
         return self._with_native(
             self.native.join(
@@ -724,6 +722,19 @@ class PolarsDataFrame(PolarsBaseFrame[pl.DataFrame]):
         suffix: str,
         maintain_order: MaintainOrderJoin | None = None,
     ) -> Self:
+        # polars' own `maintain_order` in `join` starts at 1.17.
+        if maintain_order and self._backend_version < (1, 17):  # pragma: no cover
+            # The type checkers don't see a polars frame as a `CompliantDataFrame`.
+            result: Self = join_maintain_order(
+                cast("Any", self),
+                other,
+                how=how,
+                left_on=left_on,
+                right_on=right_on,
+                suffix=suffix,
+                maintain_order=maintain_order,
+            )
+            return result
         try:
             return super().join(
                 other=other,

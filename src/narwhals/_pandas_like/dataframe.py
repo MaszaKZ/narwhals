@@ -30,6 +30,7 @@ from narwhals._utils import (
     check_column_names_are_unique,
     exclude_column_names,
     generate_temporary_column_name,
+    join_maintain_order,
     parse_columns_to_drop,
     scale_bytes,
 )
@@ -60,6 +61,7 @@ if TYPE_CHECKING:
         DTypeBackend,
         IntoDType,
         JoinStrategy,
+        MaintainOrderJoin,
         PivotAgg,
         SizedMultiIndexSelector,
         SizedMultiNameSelector,
@@ -776,7 +778,20 @@ class PandasLikeDataFrame(
         left_on: Sequence[str] | None,
         right_on: Sequence[str] | None,
         suffix: str,
+        maintain_order: MaintainOrderJoin | None = None,
     ) -> Self:
+        if maintain_order is not None:
+            ordered = join_maintain_order(
+                self,
+                other,
+                how=how,
+                left_on=left_on,
+                right_on=right_on,
+                suffix=suffix,
+                maintain_order=maintain_order,
+            )
+            # Sorting shuffles the pandas index; a join returns a fresh one.
+            return self._with_native(ordered.native.reset_index(drop=True))
         if how == "cross":
             result = self._join_cross(other=other, suffix=suffix)
 

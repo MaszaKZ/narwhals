@@ -2009,6 +2009,20 @@ class DataFrame(BaseFrame[DataFrameT]):
             | 0  a    6.0    1 |
             | 1  b    7.0    2 |
             └──────────────────┘
+
+            Keep the row order of the right DataFrame:
+
+            >>> df_3_native = pd.DataFrame({"id": ["b", "a"], "qty": [2, 1]})
+            >>> nw.from_native(df_1_native).join(
+            ...     nw.from_native(df_3_native), on="id", maintain_order="right"
+            ... )
+            ┌──────────────────┐
+            |Narwhals DataFrame|
+            |------------------|
+            |   id  price  qty |
+            | 0  b    7.0    2 |
+            | 1  a    6.0    1 |
+            └──────────────────┘
         """
         orders = ("none", "left", "right", "left_right", "right_left")
         if maintain_order is not None and maintain_order not in orders:

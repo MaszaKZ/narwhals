@@ -1168,6 +1168,6 @@ def test_join_maintain_order_left_on_right_on(
     df_left = nw.from_native(constructor_eager({"a": [3, 1, 2], "x": [0, 1, 2]}))
     df_right = nw.from_native(constructor_eager({"b": [1, 2, 3], "c": [4, 5, 6]}))
     result = df_left.join(
-        df_right, left_on="a", right_on="b", maintain_order=maintain_order
+        df_right, left_on="a", right_on="b", how="left", maintain_order=maintain_order
     )
     assert_equal_data(result, expected)
