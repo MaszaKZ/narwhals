@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from itertools import chain, compress, islice, repeat
 from typing import TYPE_CHECKING, Any, Literal, cast, overload
 
+from narwhals import generate_temporary_column_name
 from narwhals.compliant import EagerDataFrame
 from narwhals.exceptions import InvalidOperationError, ShapeError
 from narwhals.utils import Implementation
@@ -52,6 +53,7 @@ if TYPE_CHECKING:
         Backend,
         IntoDType,
         JoinStrategy,
+        MaintainOrderJoin,
         PivotAgg,
         SizedMultiIndexSelector,
         SizedMultiNameSelector,
@@ -1059,7 +1061,17 @@ class DictDataFrame(
         left_on: Sequence[str] | None,
         right_on: Sequence[str] | None,
         suffix: str,
+        maintain_order: MaintainOrderJoin | None = None,
     ) -> Self:
+        if maintain_order is not None:
+            return self._join_maintain_order(
+                other,
+                how=how,
+                left_on=left_on,
+                right_on=right_on,
+                suffix=suffix,
+                maintain_order=maintain_order,
+            )
         result = self._join(
             other, how=how, left_on=left_on, right_on=right_on, suffix=suffix
         )
@@ -1072,6 +1084,34 @@ class DictDataFrame(
             right_on=right_on,
             suffix=suffix,
         )
+
+    def _join_maintain_order(
+        self,
+        other: Self,
+        *,
+        how: JoinStrategy,
+        left_on: Sequence[str] | None,
+        right_on: Sequence[str] | None,
+        suffix: str,
+        maintain_order: MaintainOrderJoin,
+    ) -> Self:
+        # Same steps as `narwhals._utils.join_maintain_order`, which is private:
+        # number the rows of each frame, join, sort by those numbers, drop them.
+        columns = [*self.columns, *other.columns]
+        left_idx = generate_temporary_column_name(8, columns)
+        right_idx = generate_temporary_column_name(8, [*columns, left_idx])
+        left = self.with_row_index(left_idx, order_by=None)
+        if how in {"semi", "anti"}:
+            # The result has no right columns, so only the left order can be kept.
+            by = [left_idx]
+        else:
+            other = other.with_row_index(right_idx, order_by=None)
+            left_first = maintain_order in {"left", "left_right"}
+            by = [left_idx, right_idx] if left_first else [right_idx, left_idx]
+        result = left.join(
+            other, how=how, left_on=left_on, right_on=right_on, suffix=suffix
+        )
+        return result.sort(*by, descending=False, nulls_last=True).drop(by, strict=True)
 
     def _join(
         self,
