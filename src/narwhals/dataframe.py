@@ -60,6 +60,7 @@ from narwhals.functions import _from_dict_no_backend, _is_into_schema
 from narwhals.schema import Schema
 from narwhals.series import Series
 from narwhals.translate import to_native
+from narwhals.typing import MaintainOrderJoin
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -94,7 +95,6 @@ if TYPE_CHECKING:
         IntoLazyFrame,
         IntoSchema,
         JoinStrategy,
-        MaintainOrderJoin,
         MultiColSelector as _MultiColSelector,
         MultiIndexSelector as _MultiIndexSelector,
         PivotAgg,
@@ -2024,7 +2024,7 @@ class DataFrame(BaseFrame[DataFrameT]):
             | 1  a    6.0    1 |
             └──────────────────┘
         """
-        orders = ("none", "left", "right", "left_right", "right_left")
+        orders = get_args(MaintainOrderJoin)
         if maintain_order is not None and maintain_order not in orders:
             msg = f"`maintain_order` must be one of {orders}, found '{maintain_order}'."
             raise ValueError(msg)
