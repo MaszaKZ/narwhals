@@ -791,7 +791,14 @@ class PandasLikeDataFrame(
                 maintain_order=maintain_order,
             )
             # Sorting shuffles the pandas index; a join returns a fresh one.
-            return self._with_native(ordered.native.reset_index(drop=True))
+            result_native = ordered.native
+            impl = self._implementation
+            if impl.is_pandas() and self._backend_version < (3, 0):  # pragma: no cover
+                # NOTE: Keep `inplace=True` to avoid making a redundant copy.
+                result_native.reset_index(drop=True, inplace=True)  # noqa: PD002
+            else:
+                result_native = result_native.reset_index(drop=True)
+            return self._with_native(result_native)
         if how == "cross":
             result = self._join_cross(other=other, suffix=suffix)
 
