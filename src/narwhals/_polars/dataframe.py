@@ -723,7 +723,8 @@ class PolarsDataFrame(PolarsBaseFrame[pl.DataFrame]):
         maintain_order: MaintainOrderJoin | None = None,
     ) -> Self:
         # polars' own `maintain_order` in `join` starts at 1.17.
-        if maintain_order and self._backend_version < (1, 17):  # pragma: no cover
+        old_polars = self._backend_version < (1, 17)
+        if maintain_order is not None and old_polars:  # pragma: no cover
             # The type checkers don't see a polars frame as a `CompliantDataFrame`.
             result: Self = join_maintain_order(
                 cast("Any", self),
