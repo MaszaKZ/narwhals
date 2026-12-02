@@ -65,6 +65,7 @@ if TYPE_CHECKING:
         AsofJoinStrategy,
         IntoDType,
         JoinStrategy,
+        MaintainOrderJoin,
         MultiColSelector,
         MultiIndexSelector,
         PivotAgg,
@@ -254,6 +255,16 @@ class CompliantDataFrame(
         self, *, named: bool, buffer_size: int
     ) -> Iterator[tuple[Any, ...]] | Iterator[Mapping[str, Any]]: ...
     def is_unique(self) -> CompliantSeriesT: ...
+    def join(
+        self,
+        other: Self,
+        *,
+        how: JoinStrategy,
+        left_on: Sequence[str] | None,
+        right_on: Sequence[str] | None,
+        suffix: str,
+        maintain_order: MaintainOrderJoin | None = None,
+    ) -> Self: ...
     def lazy(
         self, backend: _LazyAllowedImpl | None, *, session: SparkSession | None
     ) -> CompliantLazyFrameAny: ...
