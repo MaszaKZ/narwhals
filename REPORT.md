@@ -3,9 +3,9 @@
 Ziyue Li · Track 1 · a group of one
 
 - **Issue:** https://github.com/narwhals-dev/narwhals/issues/4048
-- **Repository:** https://github.com/MaszaKZ/narwhals, branch `maintain-order-join`, at commit `3044ead0`
+- **Repository:** https://github.com/MaszaKZ/narwhals, branch `maintain-order-join`, at commit `bba9b38b`
 - **Video:** TODO, add the link
-- **Base:** narwhals `main` at `f752218b`, the upstream head when I rebased on 2026-12-02
+- **Base:** narwhals `main` at `5f823edf`, the upstream head when I rebased on 2026-12-02
 - **Environment:** Python 3.14, polars 2.2.0, pandas 3.1.1, pyarrow 26.0.1, on WSL2
 
 ## What I did
@@ -20,21 +20,22 @@ polars' `DataFrame.join` has a `maintain_order` argument that says which table's
 4. pandas-like backends, pyarrow and older polars call a shared fallback, `join_maintain_order` in `src/narwhals/_utils.py`. It adds a row-number column to each table, does the backend's normal join, sorts by the two row numbers with nulls last, and drops them. pandas results also get a fresh index.
 5. pizzlies, a pure-Python backend that upstream added in November, has its own copy of the fallback, because it may import only narwhals' public API.
 
-The change is 345 added lines in 10 files, in nine commits. The first commit is the failing test alone. The docstring describes the argument and has a doctest, and the new type `MaintainOrderJoin` is listed in the API reference. narwhals has no changelog file; its release notes are built from pull request titles.
+The change is 361 added lines in 10 files, in ten commits. The first commit is the failing test alone. The docstring describes the argument and has a doctest, and the new type `MaintainOrderJoin` is listed in the API reference. narwhals has no changelog file; its release notes are built from pull request titles.
 
-**Tests.** Six new tests in `tests/frame/join_test.py`, 33 cases per eager backend: each of the four orders on inner, left, full, semi, anti and cross joins, with duplicate and null keys; differently named keys; `None` and `"none"`; and an unknown value. Every expected row is polars' own output, not the AI's.
+**Tests.** Seven new tests in `tests/frame/join_test.py`, 34 cases per eager backend: each of the four orders on inner, left, full, semi, anti and cross joins, with duplicate and null keys; differently named keys; `None` and `"none"`; an unknown value; and the fresh index on pandas. Every expected row is polars' own output, not the AI's. To check the tests themselves, I planted ten bugs in the code, one at a time. The first six tests caught eight; the seventh test and a stricter `"none"` test catch the other two.
 
 **Results**, all on the final code:
 
 | Check | Result |
 |---|---|
-| Full suite, `make test-full-coverage` (9 backends) | 18822 passed, 0 failed |
+| Full suite, `make test-full-coverage` (9 backends) | 18825 passed, 0 failed |
 | Coverage | one line uncovered, `tests/version_test.py:32`, which runs only in CI and is not mine |
 | `make typing` (pyright, mypy, pyrefly), pre-commit hooks, docs build | clean |
 | Doctests | 493 passed |
 | pizzlies' own CI job | no new failures |
 | `join_test.py` on polars 1.16.0 (the fallback) | 97 passed |
-| `join_test.py` on pandas 2.2.3, modin, and cuDF on my GPU | 278, 66 and 89 passed |
+| `join_test.py` on pandas 2.2.3, modin, and cuDF on my GPU | 281, 68 and 89 passed |
+| `join_test.py` on PySpark 3.5 and 4, which is lazy | 57 passed, the same as on upstream's base |
 | `join_test.py` on narwhals' three old-version sets (down to pandas 1.3.4, pyarrow 13, polars 0.20.4) | 376, 380 and 380 passed |
 
 ## What is left undone
@@ -42,7 +43,6 @@ The change is 345 added lines in 10 files, in nine commits. The first commit is 
 - **`LazyFrame.join` does not take the argument.** narwhals' lazy backends promise no row order.
 - **Nothing is sent upstream.** There is no comment on the issue and no pull request. The proposal planned a comment; I chose not to post one, since another user had announced a draft patch. The issue is still open and unassigned, with no pull request.
 - **The branch is 15 commits behind upstream.** Upstream moved after my rebase. The new commits merge without conflict, but I have not rerun the checks on them.
-- **PySpark was not run.** It needs Java. It is lazy, so the argument does not reach it.
 - **A pandas inconsistency I found is not fixed.** A narwhals inner join with differently named keys keeps the right key column on pandas and drops it on polars and pyarrow. It happens without `maintain_order`, so it belongs in its own issue.
 
 ## Design decision 1: one fallback that always sorts
@@ -78,7 +78,7 @@ I used Claude Code for every part. Help from other people: none.
 | Writing the argument, the polars pass-through and the fallback. | Every check in the results table. By hand: the pandas result has a fresh index and the same dtypes as a plain join. |
 | Rebasing on upstream. | The diff against upstream was the same before and after. |
 | Checking the work against the proposal, CONTRIBUTING.md and each backend. | It showed that pizzlies lacked the argument, which the AI had missed. |
-| Reviewing the finished change. | The random comparison with polars. It found no code bug and one wrong claim, below. |
+| Reviewing the finished change. | The random comparison with polars, and the planted bugs. They found no code bug, one wrong claim (below) and two gaps in the tests. |
 | Drafting this report. | I checked each number against the logs. |
 
 **Where the AI was wrong.** It told me that polars' `left` always gives the same rows as `left_right`, and the first version of design decision 2 rested on that. The claim came from a handful of fixed tables. I found out when I had the fallback compared with polars on random joins: polars' `left` and `left_right` differ on some full joins. The code did not need to change, but the reasoning did, and the cost above is the result.
