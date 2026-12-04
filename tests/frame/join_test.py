@@ -1148,9 +1148,13 @@ def test_join_maintain_order_none(
 ) -> None:
     df_left = nw.from_native(constructor_eager({"a": [3, 1, 2], "x": [0, 1, 2]}))
     df_right = nw.from_native(constructor_eager({"a": [1, 2, 3], "b": [4, 5, 6]}))
-    result = df_left.join(df_right, on="a", maintain_order=maintain_order).sort("a")
+    result = df_left.join(df_right, on="a", maintain_order=maintain_order)
     expected = {"a": [1, 2, 3], "x": [1, 2, 0], "b": [4, 5, 6]}
-    assert_equal_data(result, expected)
+    assert_equal_data(result.sort("a"), expected)
+    if "pandas" in str(constructor_eager):
+        # A plain pandas inner join keeps the left order, so this shows that
+        # the rows were not reordered.
+        assert_equal_data(result, {"a": [3, 1, 2], "x": [0, 1, 2], "b": [6, 4, 5]})
 
 
 @pytest.mark.parametrize(
@@ -1171,3 +1175,15 @@ def test_join_maintain_order_left_on_right_on(
         df_right, left_on="a", right_on="b", how="left", maintain_order=maintain_order
     )
     assert_equal_data(result, expected)
+
+
+def test_join_maintain_order_pandas_like_index(
+    constructor_eager: ConstructorEager,
+) -> None:
+    if not any(name in str(constructor_eager) for name in ("pandas", "modin")):
+        pytest.skip(reason="Only pandas-like frames have an index.")
+    df_left = nw.from_native(constructor_eager({"a": [3, 1, 2], "x": [0, 1, 2]}))
+    df_right = nw.from_native(constructor_eager({"a": [1, 2, 3], "b": [4, 5, 6]}))
+    result = df_left.join(df_right, on="a", maintain_order="right")
+    native: Any = result.to_native()
+    assert native.index.tolist() == [0, 1, 2]
