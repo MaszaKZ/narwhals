@@ -65,21 +65,18 @@ The change is 361 added lines in 10 files, in ten commits. The first commit is t
 
 **Why I kept it.** Copying polars' order there would mean copying behaviour polars does not document. The docstring promises only what polars promises.
 
-Nine smaller decisions, such as giving the stable API the argument and declaring it on the eager backend protocol, are in `DECISIONS.md`, which is not part of the repository.
-
 ## AI log
 
-I used Claude Code for every part. Help from other people: none.
+Help from other people: none.
 
-| What for | What I checked or rejected |
-|---|---|
-| Comparing 17 candidate issues against the handout. | I read the issue thread and CONTRIBUTING.md myself. |
-| Writing the tests. | Expected rows are polars' output. I rejected the tests from the AI's October trial patch and had new ones written. |
-| Writing the argument, the polars pass-through and the fallback. | Every check in the results table. By hand: the pandas result has a fresh index and the same dtypes as a plain join. |
-| Rebasing on upstream. | The diff against upstream was the same before and after. |
-| Checking the work against the proposal, CONTRIBUTING.md and each backend. | It showed that pizzlies lacked the argument, which the AI had missed. |
-| Reviewing the finished change. | The random comparison with polars, and the planted bugs. They found no code bug, one wrong claim (below) and two gaps in the tests. |
-| Drafting this report. | I checked each number against the logs. |
+| Tool | What for | What I checked or rejected |
+|---|---|---|
+| Claude Code | Screening candidate issues against the handout. | I read issue #4048 and CONTRIBUTING.md myself and chose the issue. |
+| Claude Code | Drafting the new tests in `join_test.py`. | Expected rows come from polars' own output. I rejected the tests from an October trial patch and had fresh ones written. |
+| Claude Code | Implementing `maintain_order`, the polars pass-through and `join_maintain_order`. | Ran every check in the results table; verified by hand that pandas results have a fresh `0..n-1` index and unchanged dtypes. |
+| Claude Code | Rebasing onto upstream `5f823edf` and auditing all backends. | Checked that the diff against upstream matched before and after; caught that pizzlies lacked `maintain_order`. |
+| Claude Code | Differential testing (21,600 random joins vs polars) and fault-injection review (10 planted bugs). | Caught one false claim about full joins (below) and two weak assertions (`"none"` order and pandas index). |
+| Claude Code, DeepSeek Harness | Drafting and auditing `REPORT.md`, the demo script, and trimming silent pauses in the video. | Checked every test count and commit hash against the logs; reviewed all video cuts and audio levels. |
 
 **Where the AI was wrong.** It told me that polars' `left` always gives the same rows as `left_right`, and the first version of design decision 2 rested on that. The claim came from a handful of fixed tables. I found out when I had the fallback compared with polars on random joins: polars' `left` and `left_right` differ on some full joins. The code did not need to change, but the reasoning did, and the cost above is the result.
 
