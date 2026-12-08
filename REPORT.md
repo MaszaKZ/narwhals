@@ -3,8 +3,8 @@
 Ziyue Li · Track 1 · a group of one
 
 - **Issue:** https://github.com/narwhals-dev/narwhals/issues/4048
-- **Repository:** https://github.com/MaszaKZ/narwhals, branch `maintain-order-join`, at commit `bba9b38b`
-- **Video:** TODO, add the link
+- **Repository:** https://github.com/MaszaKZ/narwhals, branch `maintain-order-join` (code at commit `bba9b38b`)
+- **Video:** https://youtu.be/4_4jCk3nwgI
 - **Base:** narwhals `main` at `5f823edf`, the upstream head when I rebased on 2026-12-02
 - **Environment:** Python 3.14, polars 2.2.0, pandas 3.1.1, pyarrow 26.0.1, on WSL2
 
@@ -42,7 +42,7 @@ The change is 361 added lines in 10 files, in ten commits. The first commit is t
 
 - **`LazyFrame.join` does not take the argument.** narwhals' lazy backends promise no row order.
 - **Nothing is sent upstream.** There is no comment on the issue and no pull request. The proposal planned a comment; I chose not to post one, since another user had announced a draft patch. The issue is still open and unassigned, with no pull request.
-- **The branch is 15 commits behind upstream.** Upstream moved after my rebase. The new commits merge without conflict, but I have not rerun the checks on them.
+- **The branch is behind upstream `main`.** Upstream moved after my 2026-12-02 rebase (15 commits when checked on 2026-12-04, which merged without conflict); I did not rebase again so the tested state matches the video.
 - **A pandas inconsistency I found is not fixed.** A narwhals inner join with differently named keys keeps the right key column on pandas and drops it on polars and pyarrow. It happens without `maintain_order`, so it belongs in its own issue.
 
 ## Design decision 1: one fallback that always sorts
